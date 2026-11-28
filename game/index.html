@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>UPFALL — a gravity-flipped voxel sandbox</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #1b1440; font-family: Georgia, 'Times New Roman', serif; }
+  #game { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+  .hidden { display: none !important; }
+  #hud { position: fixed; inset: 0; pointer-events: none; color: #f5ead2; text-shadow: 0 1px 3px rgba(0,0,0,.7); }
+  #crosshair { position: absolute; left: 50%; top: 50%; width: 6px; height: 6px; margin: -3px 0 0 -3px; border-radius: 50%; background: #ffe9a8; box-shadow: 0 0 6px rgba(255,196,107,.9); }
+  #duskbar { position: absolute; top: 14px; left: 50%; transform: translateX(-50%); width: 300px; text-align: center; }
+  #duskbar .label { font-size: 12px; letter-spacing: 3px; color: #ffc46b; }
+  #duskbar .track { height: 10px; border: 1px solid #ffc46b; border-radius: 5px; background: rgba(0,0,0,.45); margin-top: 3px; overflow: hidden; }
+  #duskbar .fill { height: 100%; width: 100%; background: linear-gradient(90deg, #ffb347, #ff7a3c); }
+  #shards { position: absolute; top: 14px; left: 18px; font-size: 20px; letter-spacing: 2px; }
+  #shards .shard { color: #3a2f5a; }
+  #shards .shard.got { color: #ffb347; text-shadow: 0 0 10px #ffb347; }
+  #blockbar { position: absolute; bottom: 18px; left: 50%; transform: translateX(-50%); text-align: center; font-size: 15px; }
+  #blockbar .slots { display: flex; gap: 6px; justify-content: center; margin-top: 4px; }
+  #blockbar .slot { width: 34px; height: 34px; border: 2px solid rgba(245,234,210,.5); border-radius: 4px; background: rgba(0,0,0,.4); }
+  #blockbar .slot.sel { border-color: #ffc46b; box-shadow: 0 0 8px rgba(255,196,107,.8); }
+  #hint { position: absolute; bottom: 18px; left: 18px; font-size: 14px; font-style: italic; color: #d8c9ff; max-width: 340px; }
+  #stats { position: absolute; top: 52px; left: 18px; font-size: 13px; color: #cbb8ff; }
+  .overlay { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; color: #f5ead2; background: radial-gradient(ellipse at center, rgba(27,20,64,.82), rgba(10,6,28,.94)); z-index: 10; }
+  .overlay h1 { font-size: 84px; margin: 0; letter-spacing: 14px; color: #ffc46b; text-shadow: 0 0 34px rgba(255,179,71,.65); }
+  .overlay h2 { font-size: 22px; font-weight: normal; font-style: italic; margin: 6px 0 26px; color: #d8c9ff; }
+  .overlay p { font-size: 16px; line-height: 1.7; margin: 4px 0; }
+  .overlay .keys { font-size: 14px; color: #bfaeef; margin-top: 18px; line-height: 1.9; }
+  .overlay .big { font-size: 20px; letter-spacing: 2px; color: #ffe9a8; margin-top: 22px; animation: pulse 1.6s infinite; }
+  @keyframes pulse { 0%,100% { opacity: .55; } 50% { opacity: 1; } }
+  #end h1 { font-size: 54px; }
+  #selftest { position: fixed; left: 0; top: 0; z-index: 99; background: #fff; color: #000; font: 12px monospace; white-space: pre; padding: 6px; max-width: 90vw; }
+</style>
+</head>
+<body>
+<canvas id="game" aria-label="UPFALL: a gravity-flipped voxel sandbox. Mine the dusk ground-world, flip through the Still Line, light the Beacon before the light dies."></canvas>
+<div id="hud" class="hidden">
+  <div id="crosshair"></div>
+  <div id="duskbar"><div class="label">DUSK <span id="dusktext">5:00</span></div><div class="track"><div class="fill" id="duskfill"></div></div></div>
+  <div id="shards"><span class="shard" id="sh0">&#9670;</span> <span class="shard" id="sh1">&#9670;</span> <span class="shard" id="sh2">&#9670;</span> <span id="shardcount">0/3 shards</span></div>
+  <div id="stats">mined 0</div>
+  <div id="blockbar"><div id="blockname">Duskgrass</div><div class="slots" id="slots"></div></div>
+  <div id="hint">Mine copper and amber, then build a tower up to the shimmering Still Line.</div>
+</div>
+<div id="title" class="overlay">
+  <h1>UPFALL</h1>
+  <h2>a gravity-flipped voxel sandbox</h2>
+  <p>Mine the dusk ground-world. Climb to the Still Line.<br>Fall <b>UP</b> onto the upside-down sky-island.<br>Find 3 Sky Shards. Light the Beacon before the light dies.</p>
+  <div class="keys">WASD move &nbsp;·&nbsp; Mouse look &nbsp;·&nbsp; Space jump &nbsp;·&nbsp; Shift sprint<br>Left-click break &nbsp;·&nbsp; Right-click place &nbsp;·&nbsp; 1&ndash;6 choose block &nbsp;·&nbsp; F flip assist<br>E place shard in the Beacon &nbsp;·&nbsp; R restart &nbsp;·&nbsp; Esc pause &nbsp;·&nbsp; M mute</div>
+  <div class="big">PRESS ENTER TO PLAY</div>
+</div>
+<div id="pause" class="overlay hidden">
+  <h1 style="font-size:48px">PAUSED</h1>
+  <p>The dusk waits for no one.</p>
+  <div class="keys">Esc / Enter — Resume &nbsp;·&nbsp; R — Restart &nbsp;·&nbsp; M — Mute</div>
+  <div class="big">PRESS ENTER TO RESUME</div>
+</div>
+<div id="end" class="overlay hidden">
+  <h1 id="endtitle">THE BEACON BURNS AGAIN</h1>
+  <p id="endtext"></p>
+  <div class="big">PRESS R TO TRY AGAIN</div>
+</div>
+<div id="selftest" class="hidden"></div>
+<script src="./vendor/three.min.js"></script>
+<script src="./src/util.js"></script>
+<script src="./src/world.js"></script>
+<script src="./src/audio.js"></script>
+<script src="./src/player.js"></script>
+<script src="./src/game.js"></script>
+<script src="./src/main.js"></script>
+</body>
+</html>
